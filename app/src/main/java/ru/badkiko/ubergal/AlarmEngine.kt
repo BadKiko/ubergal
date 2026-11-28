@@ -49,7 +49,7 @@ class AlarmReceiver : BroadcastReceiver() {
                 CoroutineScope(Dispatchers.IO).launch {
                     try {
                         AlarmEngine.schedule(context, Store(context).read())
-                        UberWidget().updateAll(context)
+                        refreshWidgets(context)
                     } finally { pending.finish() }
                 }
             }
@@ -62,7 +62,7 @@ class RescheduleReceiver : BroadcastReceiver() {
         CoroutineScope(Dispatchers.IO).launch {
             try {
                 AlarmEngine.schedule(context, Store(context).read())
-                UberWidget().updateAll(context)
+                refreshWidgets(context)
             } finally { pending.finish() }
         }
     }

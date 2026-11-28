@@ -26,6 +26,15 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.Outline
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import kotlin.math.*
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -59,7 +68,7 @@ class MainActivity : ComponentActivity() {
                     scope.launch {
                         val updated = store.change(change)
                         AlarmEngine.schedule(this@MainActivity, updated)
-                        UberWidget().updateAll(this@MainActivity)
+                        refreshWidgets(this@MainActivity)
                     }
                 }
             }
@@ -76,26 +85,32 @@ fun UberTheme(p: Plan, content: @Composable () -> Unit) {
         Appearance.LIGHT -> false
         Appearance.DARK -> true
     }
-    val color = when (p.palette) {
+    MaterialExpressiveTheme(colorScheme = plannerColors(context, p.palette, dark), content = content)
+}
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+internal fun plannerColors(context: Context, palette: Palette, dark: Boolean): ColorScheme = when (palette) {
         Palette.DYNAMIC -> if (Build.VERSION.SDK_INT >= 31) {
             if (dark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
         } else if (dark) darkColorScheme() else expressiveLightColorScheme()
         Palette.EXPRESSIVE -> if (dark) darkColorScheme(
-            primary = Color(0xFFD8B9FF), primaryContainer = Color(0xFF553681),
-            secondary = Color(0xFFF0B7D0), secondaryContainer = Color(0xFF633A50),
-            tertiary = Color(0xFFA8D8C8), tertiaryContainer = Color(0xFF254E43),
-            surface = Color(0xFF17131D), background = Color(0xFF17131D)
+            primary = Color(0xFFD2C2F6), onPrimary = Color(0xFF372750), primaryContainer = Color(0xFF504369), onPrimaryContainer = Color(0xFFF0E6FF),
+            secondary = Color(0xFFE9B7CF), onSecondary = Color(0xFF4D263B), secondaryContainer = Color(0xFF614257), onSecondaryContainer = Color(0xFFFFD8E9),
+            tertiary = Color(0xFFA8D8C8), onTertiary = Color(0xFF183C32), tertiaryContainer = Color(0xFF254E43), onTertiaryContainer = Color(0xFFC9F5E5),
+            surface = Color(0xFF18151F), background = Color(0xFF18151F), onSurface = Color(0xFFE8E1ED), onSurfaceVariant = Color(0xFFC7BED1),
+            surfaceContainer = Color(0xFF24212D), surfaceContainerHigh = Color(0xFF2D2938), surfaceContainerHighest = Color(0xFF383342)
         ) else lightColorScheme(
-            primary = Color(0xFF684491), primaryContainer = Color(0xFFEBDDFF),
-            secondary = Color(0xFF89516C), secondaryContainer = Color(0xFFFFD8E9),
-            tertiary = Color(0xFF326759), tertiaryContainer = Color(0xFFBDEDDD),
-            surface = Color(0xFFFCF7FF), background = Color(0xFFFCF7FF)
+            primary = Color(0xFF655183), onPrimary = Color.White, primaryContainer = Color(0xFFEBDDFF), onPrimaryContainer = Color(0xFF25143F),
+            secondary = Color(0xFF89516C), onSecondary = Color.White, secondaryContainer = Color(0xFFFFD8E9), onSecondaryContainer = Color(0xFF371328),
+            tertiary = Color(0xFF326759), onTertiary = Color.White, tertiaryContainer = Color(0xFFBDEDDD), onTertiaryContainer = Color(0xFF073A2E),
+            surface = Color(0xFFFCF7FF), background = Color(0xFFFCF7FF), onSurface = Color(0xFF211B29), onSurfaceVariant = Color(0xFF51485D),
+            surfaceContainer = Color(0xFFF0EAF5), surfaceContainerHigh = Color(0xFFE9E2EF), surfaceContainerHighest = Color(0xFFE0D9E7)
         )
         Palette.MONO -> if (dark) darkColorScheme(
             primary = Color(0xFFE0E0E0), onPrimary = Color(0xFF222222),
             primaryContainer = Color(0xFF414141), onPrimaryContainer = Color.White,
-            secondary = Color(0xFFC9C9C9), secondaryContainer = Color(0xFF303030),
-            onSecondaryContainer = Color.White, tertiary = Color(0xFFE0E0E0),
+            secondary = Color(0xFFC9C9C9), onSecondary = Color(0xFF252525), secondaryContainer = Color(0xFF303030),
+            onSecondaryContainer = Color.White, tertiary = Color(0xFFE0E0E0), onTertiary = Color(0xFF252525),
             tertiaryContainer = Color(0xFF505050), onTertiaryContainer = Color.White,
             background = Color(0xFF121212), surface = Color(0xFF171717),
             surfaceContainer = Color(0xFF252525), surfaceContainerHigh = Color(0xFF303030),
@@ -104,8 +119,8 @@ fun UberTheme(p: Plan, content: @Composable () -> Unit) {
         ) else lightColorScheme(
             primary = Color(0xFF303030), onPrimary = Color.White,
             primaryContainer = Color(0xFFDEDEDE), onPrimaryContainer = Color.Black,
-            secondary = Color(0xFF555555), secondaryContainer = Color(0xFFEAEAEA),
-            onSecondaryContainer = Color.Black, tertiary = Color(0xFF505050),
+            secondary = Color(0xFF555555), onSecondary = Color.White, secondaryContainer = Color(0xFFEAEAEA),
+            onSecondaryContainer = Color.Black, tertiary = Color(0xFF505050), onTertiary = Color.White,
             tertiaryContainer = Color(0xFFCFCFCF), onTertiaryContainer = Color.Black,
             background = Color(0xFFF9F9F9), surface = Color(0xFFF9F9F9),
             surfaceContainer = Color(0xFFEFEFEF), surfaceContainerHigh = Color(0xFFE5E5E5),
@@ -113,8 +128,6 @@ fun UberTheme(p: Plan, content: @Composable () -> Unit) {
             onSurfaceVariant = Color(0xFF555555), outline = Color(0xFF888888)
         )
     }
-    MaterialExpressiveTheme(colorScheme = color, content = content)
-}
 
 private typealias Change = ((Plan) -> Plan) -> Unit
 private enum class Page(val label: String, val glyph: String) {
@@ -125,16 +138,20 @@ private enum class Page(val label: String, val glyph: String) {
 private fun PlannerScreen(p: Plan, change: Change) {
     val context = LocalContext.current
     val owner = LocalLifecycleOwner.current
-    var page by rememberSaveable { mutableStateOf(Page.TODAY) }
+    var page by rememberSaveable { mutableStateOf(runCatching { Page.valueOf((context as? Activity)?.intent?.getStringExtra("page") ?: "TODAY") }.getOrDefault(Page.TODAY)) }
     var today by remember { mutableStateOf(LocalDate.now()) }
     var exact by remember { mutableStateOf(AlarmEngine.allowed(context)) }
+    var notificationAllowed by remember { mutableStateOf(notificationsAllowed(context)) }
+    var fullScreenGranted by remember { mutableStateOf(fullScreenAllowed(context)) }
     val scope = rememberCoroutineScope()
-    DisposableEffect(owner, p) {
+    DisposableEffect(owner, context) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
                 today = LocalDate.now()
                 exact = AlarmEngine.allowed(context)
-                scope.launch { AlarmEngine.schedule(context, Store(context).read()) }
+                notificationAllowed = notificationsAllowed(context)
+                fullScreenGranted = fullScreenAllowed(context)
+                scope.launch { AlarmEngine.schedule(context, Store(context).read()); refreshWidgets(context) }
             }
         }
         owner.lifecycle.addObserver(observer)
@@ -159,7 +176,7 @@ private fun PlannerScreen(p: Plan, change: Change) {
                 when(target) {
                     Page.TODAY -> Home(p, today, exact, { page = it })
                     Page.SHIFTS -> Shifts(p, today, change)
-                    Page.ALARMS -> Alarms(p, exact, change)
+                    Page.ALARMS -> Alarms(p, exact, notificationAllowed, fullScreenGranted, { notificationAllowed = notificationsAllowed(context) }, change)
                     Page.CYCLE -> Cycle(p, today, change)
                     Page.SETTINGS -> Preferences(p, change)
                 }
@@ -174,7 +191,15 @@ private fun Panel(
     color: Color = MaterialTheme.colorScheme.surfaceContainer,
     content: @Composable ColumnScope.() -> Unit
 ) {
-    Surface(modifier.fillMaxWidth(), shape = RoundedCornerShape(32.dp), color = color) {
+    val c = MaterialTheme.colorScheme
+    val ink = when(color) {
+        c.primaryContainer -> c.onPrimaryContainer
+        c.secondaryContainer -> c.onSecondaryContainer
+        c.tertiaryContainer -> c.onTertiaryContainer
+        c.errorContainer -> c.onErrorContainer
+        else -> c.onSurface
+    }
+    Surface(modifier.fillMaxWidth(), shape = RoundedCornerShape(32.dp), color = color, contentColor = ink) {
         Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp), content = content)
     }
 }
@@ -184,25 +209,39 @@ private fun Home(p: Plan, today: LocalDate, exact: Boolean, navigate: (Page) -> 
     val work = p.shift(today) == Shift.WORK
     val c = MaterialTheme.colorScheme
     val next = p.nextShift(today.plusDays(1), if (work) Shift.FREE else Shift.WORK)
-    Panel(color = if (work) c.primaryContainer else c.tertiaryContainer) {
-        Text("✳  ГРАФИК 2 / 2", style = MaterialTheme.typography.labelLarge)
-        Text(if (work) "Рабочий\nдень" else "Твой\nвыходной", style = MaterialTheme.typography.displayMedium, fontWeight = FontWeight.Bold)
-        Text(next?.let { (if (work) "Выходной " else "На работу ") + it.format(dateFmt) } ?: "Следующая смена не задана")
+    Panel {
+        Text("ГРАФИК 2 / 2", style = MaterialTheme.typography.labelLarge, color = c.onSurfaceVariant)
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Box(Modifier.size(100.dp).background(if(work) c.primary else c.secondary, PetalShape), contentAlignment = Alignment.Center) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    val ink = if(work) c.onPrimary else c.onSecondary
+                    Text(today.dayOfMonth.toString(), color = ink, fontSize = 38.sp, fontWeight = FontWeight.Bold)
+                    Text(today.format(DateTimeFormatter.ofPattern("MMM", ru)), color = ink, fontSize = 13.sp)
+                }
+            }
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(if (work) "Рабочий день" else "Выходной", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+                Text(next?.let { (if (work) "Отдых " else "На работу ") + it.format(dateFmt) } ?: "Следующая смена не задана", style = MaterialTheme.typography.bodyMedium, color = c.onSurfaceVariant)
+            }
+        }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
             repeat(7) { i ->
                 val d = today.plusDays(i.toLong())
                 val working = p.shift(d) == Shift.WORK
-                Surface(Modifier.weight(1f), color = if (working) c.primary else c.surface,
-                    shape = RoundedCornerShape(if (i == 0) 24.dp else 12.dp)) {
-                    Column(Modifier.padding(vertical = 10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                        val ink = if (working) c.onPrimary else c.onSurface
-                        Text(d.format(DateTimeFormatter.ofPattern("EE", ru)), color = ink, fontSize = 10.sp)
-                        Text(d.dayOfMonth.toString(), color = ink, fontWeight = FontWeight.Bold)
+                val fill = if(working) c.primaryContainer else c.surfaceContainerHighest
+                val ink = if(working) c.onPrimaryContainer else c.onSurface
+                Surface(Modifier.weight(1f), color = fill, contentColor = ink,
+                    border = if(i == 0) BorderStroke(2.dp, c.primary) else null,
+                    shape = if (working) RoundedCornerShape(12.dp) else CircleShape) {
+                    Column(Modifier.padding(vertical = 9.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text(d.format(DateTimeFormatter.ofPattern("EE", ru)), fontSize = 10.sp)
+                        Text(d.dayOfMonth.toString(), fontWeight = FontWeight.Bold)
+                        Text(if(working) "Р" else "В", fontSize = 9.sp)
                     }
                 }
             }
         }
-        FilledTonalButton(onClick = { navigate(Page.SHIFTS) }, modifier = Modifier.fillMaxWidth()) { Text("Открыть график") }
+        Button(onClick = { navigate(Page.SHIFTS) }, modifier = Modifier.fillMaxWidth()) { Text("Открыть график") }
     }
     Panel {
         Text("◷  СЛЕДУЮЩИЙ БУДИЛЬНИК", style = MaterialTheme.typography.labelLarge)
@@ -232,6 +271,10 @@ private fun Shifts(p: Plan, today: LocalDate, change: Change) {
         Text("Два рабочих дня, затем два выходных. Нажми на дату для исключения.", color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
     MonthCalendar(today, selected, { selected = it }, { d -> if (p.shift(d) == Shift.WORK) DayMark.WORK else DayMark.FREE })
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Surface(shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.primaryContainer) { Text("Р · Рабочий", Modifier.padding(12.dp), color = MaterialTheme.colorScheme.onPrimaryContainer) }
+        Surface(shape = CircleShape, color = MaterialTheme.colorScheme.surfaceContainerHighest) { Text("В · Выходной", Modifier.padding(12.dp), color = MaterialTheme.colorScheme.onSurface) }
+    }
     Panel {
         Text(selected.format(dateFmt), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -241,6 +284,22 @@ private fun Shifts(p: Plan, today: LocalDate, change: Change) {
         if (selected in p.overrides) TextButton(onClick = { change { it.copy(overrides = it.overrides - selected) } }) { Text("Вернуть по графику") }
     }
     if (anchorPicker) DateDialog(p.anchor, { anchorPicker = false }) { date -> change { it.copy(anchor = date) }; anchorPicker = false }
+}
+
+private object PetalShape : Shape {
+    override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density): Outline {
+        val path = Path()
+        val radius = min(size.width, size.height) / 2f
+        repeat(361) { i ->
+            val a = i * PI / 180.0
+            val r = radius * (0.945 + 0.05 * cos(10 * a))
+            val x = size.width / 2 + (r * cos(a)).toFloat()
+            val y = size.height / 2 + (r * sin(a)).toFloat()
+            if(i == 0) path.moveTo(x,y) else path.lineTo(x,y)
+        }
+        path.close()
+        return Outline.Generic(path)
+    }
 }
 
 private enum class DayMark { WORK, FREE, PERIOD, PREDICTION, OVULATION, FERTILE, NONE }
@@ -274,7 +333,7 @@ private fun MonthCalendar(today: LocalDate, selected: LocalDate, onSelect: (Loca
                         val color by animateColorAsState(
                             when (m) {
                                 DayMark.WORK -> c.primaryContainer
-                                DayMark.FREE -> c.tertiaryContainer
+                                DayMark.FREE -> c.surfaceContainerHighest
                                 DayMark.PERIOD -> c.secondary
                                 DayMark.PREDICTION -> c.secondaryContainer
                                 DayMark.OVULATION -> c.tertiary
@@ -283,13 +342,21 @@ private fun MonthCalendar(today: LocalDate, selected: LocalDate, onSelect: (Loca
                             }, label = "day"
                         )
                         val ink = when (m) {
+                            DayMark.WORK -> c.onPrimaryContainer
+                            DayMark.FREE -> c.onSurface
                             DayMark.PERIOD -> c.onSecondary
+                            DayMark.PREDICTION -> c.onSecondaryContainer
                             DayMark.OVULATION -> c.onTertiary
-                            else -> c.onSurface
+                            DayMark.FERTILE -> c.onTertiaryContainer
+                            DayMark.NONE -> c.onSurfaceVariant
                         }
                         Surface(onClick = { onSelect(d) }, modifier = Modifier.weight(1f).height(44.dp),
-                            color = color, shape = if (d == selected || d == today) CircleShape else RoundedCornerShape(12.dp),
-                            border = if (d == selected) BorderStroke(2.dp, c.primary) else null) {
+                            color = color, contentColor = ink, shape = when(m) {
+                                DayMark.FREE, DayMark.FERTILE, DayMark.NONE -> CircleShape
+                                DayMark.OVULATION -> PetalShape
+                                else -> RoundedCornerShape(12.dp)
+                            },
+                            border = if (d == selected) BorderStroke(2.dp, c.primary) else if(d == today) BorderStroke(1.dp, c.outline) else null) {
                             Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
                                 Text(n.toString(), color = ink, fontWeight = if (d == today) FontWeight.Bold else FontWeight.Medium, fontSize = 14.sp)
                                 if (m != DayMark.NONE) Text(when(m) {
@@ -314,10 +381,13 @@ private fun DateDialog(date: LocalDate, dismiss: () -> Unit, confirm: (LocalDate
     }, dismissButton = { TextButton(onClick = dismiss) { Text("Отмена") } }) { DatePicker(state) }
 }
 
+private fun notificationsAllowed(context: Context): Boolean = (Build.VERSION.SDK_INT < 33 || context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED) && context.getSystemService(NotificationManager::class.java).areNotificationsEnabled()
+private fun fullScreenAllowed(context: Context): Boolean = Build.VERSION.SDK_INT < 34 || context.getSystemService(NotificationManager::class.java).canUseFullScreenIntent()
+
 @Composable
-private fun Alarms(p: Plan, exact: Boolean, change: Change) {
+private fun Alarms(p: Plan, exact: Boolean, notifications: Boolean, fullScreen: Boolean, onPermissionResult: () -> Unit, change: Change) {
     val context = LocalContext.current
-    val notification = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
+    val notification = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { onPermissionResult() }
     var editWork by remember { mutableStateOf<Boolean?>(null) }
     val soundPicker = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         if (result.resultCode == Activity.RESULT_OK) {
@@ -333,8 +403,14 @@ private fun Alarms(p: Plan, exact: Boolean, change: Change) {
             if (Build.VERSION.SDK_INT >= 31) context.startActivity(Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, Uri.parse("package:" + context.packageName)))
         }) { Text("Разрешить") }
     }
-    if (Build.VERSION.SDK_INT >= 33 && context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
-        Panel { Text("Уведомления нужны для управления сигналом."); FilledTonalButton(onClick = { notification.launch(Manifest.permission.POST_NOTIFICATIONS) }) { Text("Разрешить уведомления") } }
+    if (!notifications) {
+        Panel {
+            Text("Уведомления нужны для управления сигналом.")
+            FilledTonalButton(onClick = {
+                if (Build.VERSION.SDK_INT >= 33 && context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) notification.launch(Manifest.permission.POST_NOTIFICATIONS)
+                else context.startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName))
+            }) { Text("Разрешить уведомления") }
+        }
     }
     AlarmCard("Рабочие дни", p.workAlarm, p.workEnabled, { change { p -> p.copy(workEnabled = it) } }, { editWork = true })
     AlarmCard("Выходные дни", p.freeAlarm, p.freeEnabled, { change { p -> p.copy(freeEnabled = it) } }, { editWork = false })
@@ -348,7 +424,7 @@ private fun Alarms(p: Plan, exact: Boolean, change: Change) {
                 putExtra(RingtoneManager.EXTRA_RINGTONE_EXISTING_URI, if (p.ringtone.isBlank()) RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM) else Uri.parse(p.ringtone))
             })
         }) { Text("Мелодия будильника") }
-        if (Build.VERSION.SDK_INT >= 34 && !context.getSystemService(NotificationManager::class.java).canUseFullScreenIntent()) {
+        if (Build.VERSION.SDK_INT >= 34 && !fullScreen) {
             TextButton(onClick = { context.startActivity(Intent(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT, Uri.parse("package:" + context.packageName))) }) { Text("Разрешить полноэкранный сигнал") }
         }
         Text("Повтор сигнала — через 5 минут. Проверь будильник перед использованием.")
@@ -356,14 +432,32 @@ private fun Alarms(p: Plan, exact: Boolean, change: Change) {
     }
     editWork?.let { work ->
         val time = if (work) p.workAlarm else p.freeAlarm
-        DisposableEffect(work) {
-            val dialog = TimePickerDialog(context, { _, h, m ->
-                change { if (work) it.copy(workAlarm = LocalTime.of(h,m)) else it.copy(freeAlarm = LocalTime.of(h,m)) }
-                editWork = null
-            }, time.hour, time.minute, true)
-            dialog.setOnDismissListener { editWork = null }
-            dialog.show()
-            onDispose { dialog.setOnDismissListener(null); dialog.dismiss() }
+        ExpressiveTimeDialog(time, if(work) "Рабочие дни" else "Выходные дни", { editWork = null }) { newTime ->
+            change { if(work) it.copy(workAlarm = newTime) else it.copy(freeAlarm = newTime) }
+            editWork = null
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun ExpressiveTimeDialog(time: LocalTime, title: String, dismiss: () -> Unit, confirm: (LocalTime) -> Unit) {
+    val state = rememberTimePickerState(initialHour = time.hour, initialMinute = time.minute, is24Hour = true)
+    var dial by rememberSaveable { mutableStateOf(true) }
+    Dialog(onDismissRequest = dismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        Surface(modifier = Modifier.padding(16.dp).widthIn(max = 400.dp).fillMaxWidth(), shape = RoundedCornerShape(36.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh) {
+            Column(Modifier.verticalScroll(rememberScrollState()).padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text("ВРЕМЯ БУДИЛЬНИКА", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(title, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+                if (dial) TimePicker(state = state, shapes = TimePickerDefaults.shapes(), colors = TimePickerDefaults.vibrantColors())
+                else TimeInput(state = state)
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    FilledTonalButton(onClick = { dial = !dial }, enabled = dial || state.isInputValid) { Text(if(dial) "Ввод" else "Циферблат") }
+                    Spacer(Modifier.weight(1f))
+                    TextButton(onClick = dismiss) { Text("Отмена") }
+                }
+                Button(onClick = { confirm(LocalTime.of(state.hour, state.minute)) }, enabled = dial || state.isInputValid, modifier = Modifier.fillMaxWidth().height(52.dp)) { Text("Сохранить") }
+            }
         }
     }
 }
@@ -460,7 +554,7 @@ private fun Preferences(p: Plan, change: Change) {
     Panel {
         Text("Виджет", style = MaterialTheme.typography.titleLarge)
         ToggleRow("Показывать данные цикла", p.widgetCycle) { v -> change { it.copy(widgetCycle = v) } }
-        Text("Добавь UberGal через меню виджетов рабочего стола. Данные цикла скрыты по умолчанию.")
+        Text("На рабочем столе доступны два виджета: Смены (2×2 / 4×2) и Будильник (2×2). Данные цикла скрыты по умолчанию.")
     }
     Panel {
         Text("Конфиденциальность", style = MaterialTheme.typography.titleLarge)
