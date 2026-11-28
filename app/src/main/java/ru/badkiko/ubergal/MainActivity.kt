@@ -85,7 +85,7 @@ fun UberTheme(p: Plan, content: @Composable () -> Unit) {
             secondary = Color(0xFFF0B7D0), secondaryContainer = Color(0xFF633A50),
             tertiary = Color(0xFFA8D8C8), tertiaryContainer = Color(0xFF254E43),
             surface = Color(0xFF17131D), background = Color(0xFF17131D)
-        ) else expressiveLightColorScheme(
+        ) else lightColorScheme(
             primary = Color(0xFF684491), primaryContainer = Color(0xFFEBDDFF),
             secondary = Color(0xFF89516C), secondaryContainer = Color(0xFFFFD8E9),
             tertiary = Color(0xFF326759), tertiaryContainer = Color(0xFFBDEDDD),

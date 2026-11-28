@@ -1,6 +1,7 @@
 package ru.badkiko.ubergal
 
 import android.content.Context
+import android.content.Intent
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -37,7 +38,7 @@ private fun WidgetBody(p: Plan) {
     val fmt = DateTimeFormatter.ofPattern("EEE, d MMM", Locale.forLanguageTag("ru"))
     Column(
         modifier = GlanceModifier.fillMaxSize().appWidgetBackground().background(colors.surface)
-            .cornerRadius(28.dp).padding(14.dp).clickable(actionStartActivity<MainActivity>()),
+            .cornerRadius(28.dp).padding(14.dp).clickable(actionStartActivity(Intent(LocalContext.current, MainActivity::class.java))),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Text(today.format(fmt), style = TextStyle(color = colors.onSurfaceVariant, fontSize = 12.sp))
