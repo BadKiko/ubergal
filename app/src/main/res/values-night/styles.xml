@@ -1,0 +1,1 @@
+<resources><style name="Theme.UberGal" parent="android:style/Theme.Material.NoActionBar"><item name="android:windowBackground">#17151D</item><item name="android:windowActionModeOverlay">true</item></style></resources>
